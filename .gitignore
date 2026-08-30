@@ -1,0 +1,15 @@
+# Local/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local secrets / overrides
+config.local.js
+.env
+.env.*
+
+# Build artifacts
+*.log
+dist/
+node_modules/

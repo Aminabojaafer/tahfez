@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إصلاح الحسابات</title><link rel="stylesheet" href="styles.css"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0F9D9A"></head>
+<body><div class="app"><aside class="sidebar"><div class="brand">🕌 مركز تحفيظ القرآن<small>صيانة الحسابات</small></div><nav class="nav"></nav><button class="logout" id="logout">تسجيل الخروج</button></aside>
+<main class="main"><div class="topbar"><div><h1>إصلاح الحسابات الأولية</h1><div class="muted">إعادة إنشاء أو ربط حساب الإدارة والمعلم أمين</div></div><div class="userbox" id="currentUser"></div></div>
+<div class="card"><p>هذه الصفحة تصلح حساب <b>amin</b> وتربطه تلقائيًا بالمعلم «أمين» إذا كان موجودًا.</p><button class="btn btn-primary" id="repair">إصلاح الحسابات</button><div id="msg" class="message"></div></div></main></div>
+<script src="config.js"></script><script src="app.js"></script><script>
+(async function(){
+if(!QuranApp.requireAuth('admin'))return;QuranApp.nav();
+document.getElementById('repair').onclick=async function(){
+try{const r=await QuranApp.api({action:'repairInitialAccounts'});document.getElementById('msg').className='message show '+(r.success?'success':'error');document.getElementById('msg').textContent=r.message}catch(e){document.getElementById('msg').className='message show error';document.getElementById('msg').textContent=e.message}
+}
+})();
+</script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}</script></body></html>

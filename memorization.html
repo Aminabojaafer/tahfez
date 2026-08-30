@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0F9D9A">
+<title>خطة الحفظ والمراجعة | مركز تحفيظ القرآن</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0F9D9A"></head>
+<body>
+<div class="app">
+<aside class="sidebar">
+<div class="brand">🕌 <span>مركز تحفيظ القرآن</span><small>خطة الحفظ والمتابعة</small></div>
+<nav class="nav"></nav><button class="logout" id="logout">تسجيل الخروج</button>
+</aside>
+<main class="main">
+<div class="topbar"><div><div class="eyebrow">المتابعة التعليمية</div><h1>خطة الحفظ والمراجعة</h1><div class="muted">اختر الطالب لتظهر صفحات الجزء المقرر وحالة كل صفحة.</div></div><div class="userbox" id="currentUser"></div></div>
+
+<section class="card filter-card">
+<div class="toolbar">
+<div class="field grow"><label>الطالب</label><select id="student"></select></div>
+<div class="field"><label>تاريخ التسميع</label><input id="date" type="date"></div>
+</div>
+</section>
+
+<section id="overview" class="hidden">
+<div class="grid grid-4">
+<div class="stat-card"><div class="stat-icon">📖</div><div class="muted">الخطة الحالية</div><strong id="planText">—</strong></div>
+<div class="stat-card"><div class="stat-icon">📚</div><div class="muted">إجمالي الصفحات</div><strong id="totalPages">0</strong></div>
+<div class="stat-card"><div class="stat-icon">✓</div><div class="muted">الصفحات المتقنة</div><strong id="masteredPages">0</strong></div>
+<div class="stat-card"><div class="stat-icon">◷</div><div class="muted">المتبقي للمراجعة</div><strong id="remainingPages">0</strong></div>
+</div>
+<div class="card progress-card">
+<div class="progress-head"><div><b>تقدم الخطة</b><span class="muted" id="progressLabel">0%</span></div></div>
+<div class="progress large"><i id="progressBar" style="width:0%"></i></div>
+</div>
+</section>
+
+<section class="card">
+<div class="section-head"><div><h2>صفحات الخطة</h2><div class="muted">اضغط على الصفحة التي تم تسميعها اليوم.</div></div>
+<div class="segmented" id="filter"><button class="active" data-filter="all">الكل</button><button data-filter="pending">لم يُراجع</button><button data-filter="review">يحتاج مراجعة</button><button data-filter="mastered">متقن</button></div></div>
+<div id="pages" class="page-grid"><div class="empty">اختر طالباً.</div></div>
+</section>
+
+<section class="card sticky-form">
+<div class="section-head"><div><h2>تسجيل تقييم التسميع</h2><div class="muted" id="selectedHint">لم يتم اختيار صفحة.</div></div></div>
+<div class="form-grid">
+<div class="field"><label>الصفحة</label><input id="selectedPage" readonly placeholder="اختر صفحة"></div>
+<div class="field"><label>التقييم</label><select id="rating"><option value="5">5 — ممتاز / متقن</option><option value="4">4 — جيد جداً</option><option value="3">3 — جيد ويحتاج تثبيت</option><option value="2">2 — يحتاج مراجعة</option><option value="1">1 — يحتاج إتقان</option></select></div>
+<div class="field full"><label>ملاحظات المعلم</label><textarea id="notes" placeholder="اذكر موضع الخطأ أو ما يحتاج إلى تثبيت..."></textarea></div>
+<div class="field full actions"><button class="btn btn-primary btn-lg" id="save" disabled>حفظ تقييم الصفحة</button></div>
+</div>
+</section>
+
+<section class="card">
+<div class="section-head"><div><h2>آخر سجلات الحفظ</h2><div class="muted">يمكن الرجوع إلى التقييمات السابقة للطالب.</div></div></div>
+<div id="history" class="empty">اختر طالباً.</div>
+</section>
+</main></div>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+(async function(){
+'use strict';
+if(!QuranApp.requireAuth())return;
+QuranApp.nav('memorization');const studentIdFromUrl=new URLSearchParams(location.search).get('studentId');
+const $=id=>document.getElementById(id);
+$('date').value=QuranApp.today();
+let pages=[],selectedPage='',filter='all';
+
+function statusClass(s){return s==='متقن'?'ok':s==='يحتاج مراجعة'?'warning':'neutral'}
+function renderPages(){
+ const list=pages.filter(p=>filter==='all'||(filter==='pending'&&!p.reviewed)||(filter==='review'&&p.status==='يحتاج مراجعة')||(filter==='mastered'&&p.mastered));
+ if(!list.length){$('pages').innerHTML='<div class="empty">لا توجد صفحات ضمن هذا التصنيف.</div>';return}
+ $('pages').innerHTML=list.map(function(p){
+  const surah=p.surah?'<div class="page-surah">'+QuranApp.esc(p.surah)+'</div>':'';
+  const status=p.status||'لم يُراجع';
+  return '<button type="button" class="page-tile '+(String(p.page)===selectedPage?'selected ':'')+'" data-page="'+QuranApp.esc(p.page)+'"><span class="page-number">'+QuranApp.esc(p.page)+'</span>'+surah+'<span class="badge '+statusClass(status)+'">'+QuranApp.esc(status)+'</span>'+(p.lastRating?'<span class="page-rating">آخر تقييم: '+QuranApp.esc(p.lastRating)+'</span>':'')+'</button>';
+ }).join('');
+ document.querySelectorAll('.page-tile').forEach(function(el){el.onclick=function(){selectPage(el.dataset.page)}});
+}
+function selectPage(page){
+ selectedPage=String(page||'');$('selectedPage').value=selectedPage;
+ const p=pages.find(x=>String(x.page)===selectedPage);
+ $('selectedHint').textContent=p?(p.surah?'صفحة '+selectedPage+' — '+p.surah:'صفحة '+selectedPage):'لم يتم اختيار صفحة.';
+ $('save').disabled=!selectedPage;
+ renderPages();
+}
+async function loadStudent(){
+ const id=$('student').value;
+ $('overview').classList.toggle('hidden',!id);
+ selectedPage='';$('selectedPage').value='';$('save').disabled=true;
+ if(!id){$('pages').innerHTML='<div class="empty">اختر طالباً.</div>';$('history').innerHTML='<div class="empty">اختر طالباً.</div>';return}
+ const r=await QuranApp.api({action:'getPlanProgress',studentId:id});
+ if(!r.success)throw Error(r.message);
+ pages=r.pages||[];
+ if(!pages.length && r.plan){ $('pages').innerHTML='<div class="empty">لا توجد صفحات للجزء '+QuranApp.esc(r.plan)+' في جدول القرآن. تحقق من ورقة «القرآن» وأن عمودَي «الصفحة» و«الجزء» يحتويان البيانات.</div>'; }
+ $('planText').textContent=r.plan?'الجزء '+r.plan:'غير محددة';
+ $('totalPages').textContent=r.totalPages;
+ $('masteredPages').textContent=r.masteredPages;
+ $('remainingPages').textContent=r.remainingPages;
+ $('progressLabel').textContent=r.percent+'%';
+ $('progressBar').style.width=r.percent+'%';
+ renderPages();
+ await loadHistory();
+}
+async function loadStudents(){
+ const r=await QuranApp.api({action:'getStudents'});
+ if(!r.success)throw Error(r.message);
+ QuranApp.fillSelect($('student'),r.students,'id','name','اختر الطالب');
+}
+async function loadHistory(){
+ const id=$('student').value;if(!id)return;
+ const r=await QuranApp.api({action:'getMemorization',studentId:id});
+ if(!r.success)throw Error(r.message);
+ $('history').innerHTML=r.memorization.length?QuranApp.table(['التاريخ','الجزء','الصفحة','التقييم','الملاحظات'],r.memorization.slice(0,30),['date','part','page','rating','notes']):'<div class="empty">لا توجد سجلات بعد.</div>';
+}
+$('student').onchange=()=>loadStudent().catch(e=>QuranApp.toast(e.message,'error'));
+document.querySelectorAll('#filter button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#filter button').forEach(x=>x.classList.remove('active'));b.classList.add('active');filter=b.dataset.filter;renderPages()}});
+$('save').onclick=async function(){
+ const id=$('student').value;if(!id||!selectedPage)return;
+ $('save').disabled=true;
+ try{
+  const p=pages.find(x=>String(x.page)===selectedPage),part=p?p.part:'';
+  const r=await QuranApp.api({action:'saveMemorization',studentId:id,date:$('date').value,part:part,page:selectedPage,type:$('type').value,rating:$('rating').value,notes:$('notes').value});
+  if(!r.success)throw Error(r.message);
+  QuranApp.toast(r.message,'success');$('notes').value='';await loadStudent();
+  selectPage(selectedPage);
+ }catch(e){QuranApp.toast(e.message,'error')}finally{$('save').disabled=false}
+};
+try{await loadStudents()}catch(e){QuranApp.toast(e.message,'error')}
+})();
+</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}</script></body></html><script>document.addEventListener('DOMContentLoaded',function(){var sid=new URLSearchParams(location.search).get('studentId');if(!sid)return;var sel=document.querySelector('select#student');if(sel){var tries=0;(function pick(){var o=Array.from(sel.options).find(function(x){return String(x.value)===String(sid)});if(o){sel.value=sid;sel.dispatchEvent(new Event('change'));}else if(tries++<30)setTimeout(pick,150)})();}});</script>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إدارة الحلقات | مركز تحفيظ القرآن</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+.page-grid{display:grid;grid-template-columns:380px 1fr;gap:18px}
+@media(max-width:900px){.page-grid{grid-template-columns:1fr}}
+.help{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:12px;margin-top:12px;color:#166534}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0F9D9A"></head>
+<body>
+<div class="app">
+<aside class="sidebar">
+<div class="brand">🕌 مركز تحفيظ القرآن<small>إدارة الحلقات</small></div>
+<nav class="nav"></nav>
+<button class="logout" id="logout">تسجيل الخروج</button>
+</aside>
+<main class="main">
+<div class="topbar"><div><h1>إدارة الحلقات</h1><div class="muted">إنشاء حلقة جديدة وربطها بمعلم وتحديد حالتها</div></div><div class="userbox" id="currentUser"></div></div>
+<div class="page-grid">
+<section class="card">
+<h2>إنشاء حلقة جديدة</h2>
+<p class="muted">أدخل اسم الحلقة واختر المعلم المسؤول عنها.</p>
+<div class="field"><label>اسم الحلقة *</label><input id="name" placeholder="مثال: حلقة الإمام البخاري"></div>
+<div class="field"><label>المعلم المسؤول *</label><select id="teacher"><option value="">جارٍ تحميل المعلمين...</option></select></div>
+<button class="btn btn-primary" id="save" style="margin-top:14px;width:100%">إنشاء الحلقة</button>
+<div id="message" class="message"></div>
+<div class="help">بعد إنشاء الحلقة يمكنك استخدامها مباشرة عند إضافة الطلاب وربطهم بالمعلم المختار.</div>
+</section>
+<section class="card">
+<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><h2>الحلقات المسجلة</h2><div class="muted">جميع الحلقات الحالية في النظام</div></div><button class="btn btn-light" id="refresh">تحديث</button></div>
+<div id="list" class="empty">جارٍ التحميل...</div>
+</section>
+</div>
+</main>
+</div>
+<script src="config.js"></script><script src="app.js"></script>
+<script>
+(async function(){
+'use strict';
+if(!QuranApp.requireAuth('admin')) return;
+QuranApp.nav('circles');
+const $=id=>document.getElementById(id);
+function show(text,type){$('message').className='message show '+(type||'');$('message').textContent=text}
+async function loadTeachers(){
+ const r=await QuranApp.api({action:'getTeachers'});
+ if(!r.success) throw Error(r.message||'تعذر تحميل المعلمين');
+ QuranApp.fillSelect($('teacher'),r.teachers,'id','name','اختر المعلم');
+}
+async function load(){
+ $('list').textContent='جارٍ التحميل...';
+ try{
+  const r=await QuranApp.api({action:'getCircles'});
+  if(!r.success) throw Error(r.message||'تعذر تحميل الحلقات');
+  if(!r.circles.length){$('list').innerHTML='<div class="empty">لا توجد حلقات. أنشئ أول حلقة من النموذج.</div>';return}
+  $('list').innerHTML='<div class="table-scroll"><table><thead><tr><th>المعرف</th><th>اسم الحلقة</th><th>المعلم</th><th>الحالة</th><th>تاريخ الإنشاء</th><th>إجراء</th></tr></thead><tbody>'+r.circles.map(c=>'<tr><td>'+QuranApp.esc(c.id)+'</td><td>'+QuranApp.esc(c.name)+'</td><td>'+QuranApp.esc(c.teacherName)+'</td><td>'+QuranApp.esc(c.status)+'</td><td>'+QuranApp.esc(c.createdAt)+'</td><td><button class="btn btn-light edit-circle" data-id="'+QuranApp.esc(c.id)+'" data-name="'+QuranApp.esc(c.name)+'" data-teacher="'+QuranApp.esc(c.teacherId)+'" data-status="'+QuranApp.esc(c.status)+'">تعديل</button></td></tr>').join('')+'</tbody></table></div>';document.querySelectorAll('.edit-circle').forEach(b=>b.onclick=async()=>{const name=prompt('اسم الحلقة:',b.dataset.name);if(name===null)return;const teacherId=prompt('معرف المعلم:',b.dataset.teacher);if(teacherId===null)return;const status=prompt('الحالة (نشطة/موقوفة):',b.dataset.status);if(status===null)return;try{const x=await QuranApp.api({action:'updateCircle',circleId:b.dataset.id,name:name,teacherId:teacherId,status:status});if(!x.success)throw Error(x.message);show(x.message,'success');load()}catch(e){show(e.message,'error')}});
+ }catch(e){$('list').innerHTML='<div class="message show error">'+QuranApp.esc(e.message)+'</div>'}
+}
+$('save').onclick=async function(){
+ const name=$('name').value.trim(),teacherId=$('teacher').value;
+ if(!name||!teacherId){show('اسم الحلقة والمعلم مطلوبان.','error');return}
+ $('save').disabled=true;
+ try{
+  const r=await QuranApp.api({action:'saveCircle',name:name,teacherId:teacherId});
+  if(!r.success) throw Error(r.message||'تعذر إنشاء الحلقة');
+  show(r.message,'success');$('name').value='';$('teacher').value='';await load();
+ }catch(e){show(e.message,'error')}finally{$('save').disabled=false}
+};
+$('refresh').onclick=load;
+try{await loadTeachers();await load()}catch(e){show(e.message,'error')}
+})();
+</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}</script></body>
+</html>

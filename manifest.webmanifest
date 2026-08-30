@@ -1,0 +1,11 @@
+{
+  "name": "مركز تحفيظ القرآن — V11",
+  "short_name": "مركز القرآن V11",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#f5f8f7",
+  "theme_color": "#0b5d4b",
+  "description": "نظام إدارة حلقات تحفيظ القرآن ومتابعة الطلاب والحفظ والسلوك والحضور."
+}
